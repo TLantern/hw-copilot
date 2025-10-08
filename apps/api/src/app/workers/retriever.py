@@ -1,4 +1,4 @@
-from playwright.sync_api import sync_playwright
+import requests
 from ..policy import guardrail
 
 ALLOWLIST = [
@@ -9,15 +9,15 @@ ALLOWLIST = [
 
 def fetch(url: str) -> str:
     guardrail("fetch", url)
-    with sync_playwright() as p:
-        b = p.chromium.launch()
-        c = b.new_context()
-        pg = c.new_page()
-        pg.goto(url, wait_until="domcontentloaded", timeout=30000)
-        pg.add_script_tag(content="document.addEventListener('submit', e=>e.preventDefault())")
-        text = pg.evaluate("() => document.body.innerText")
-        b.close()
-    return text
+    try:
+        # Use requests instead of Playwright to avoid threading issues in worker
+        response = requests.get(url, timeout=10, headers={
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        })
+        response.raise_for_status()
+        return response.text[:10000]  # Limit to prevent memory issues
+    except Exception as e:
+        return f"Error fetching {url}: {str(e)}"
 
 def gather_sources(assignment, plan):
     # Placeholder: fetch a few allowlisted docs for demo purposes

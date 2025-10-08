@@ -1,0 +1,20 @@
+{
+  "name": "hw-copilot",
+  "version": "1.0.0",
+  "description": "AI agent that ingests Canvas assignments and drafts solutions with OCR capabilities",
+  "scripts": {
+    "dev": "./scripts/dev_full.sh",
+    "dev:frontend": "cd hw-agi && npm run dev",
+    "dev:backend": "./scripts/dev_api.sh",
+    "dev:ocr": "cd apps/api && python3 -c 'from src.app.services.ocr_service import ocr_service; print(\"OCR Service Ready!\")'",
+    "dev:media": "cd apps/api && python3 -c 'from src.app.services.media_service import media_service; print(\"Media Service Ready!\")'",
+    "install:all": "cd hw-agi && npm install && cd ../apps/api && pip install -e .",
+    "test:ocr": "cd apps/api && python3 test_ocr.py",
+    "test:media": "cd apps/api && python3 test_media.py",
+    "test:all": "cd apps/api && python3 test_ocr.py && python3 test_media.py",
+    "setup:ocr": "cd apps/api && python3 setup_ocr.py"
+  },
+  "keywords": ["ai", "canvas", "ocr", "homework", "education"],
+  "author": "HW Copilot Team",
+  "license": "MIT"
+}

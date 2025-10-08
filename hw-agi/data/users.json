@@ -1,0 +1,26 @@
+{
+  "users": [
+    {
+      "id": "0c4f48e4-5f0b-4b5b-a5a4-d1673f96ac4e",
+      "email": "test@example.com",
+      "passwordHash": "$2b$10$mle/aMTbtImAdM4Db/HEp.6i1b/R697tVBI4eBC0PQ2lwfB8dCZE2",
+      "createdAt": "2025-09-23T18:33:41.016Z"
+    },
+    {
+      "id": "7894c96f-834e-4de9-a5c3-ad30fff5aebf",
+      "email": "teniowojori@gmail.com",
+      "passwordHash": "$2b$10$hAMYT/dV2a0UIlaOV679/.sPBJnFHOy1bNTSxgKPSjfNb.6oYn3oG",
+      "createdAt": "2025-09-23T19:18:34.444Z",
+      "canvasUrl": "https://unt.instructure.com/",
+      "canvasApiToken": "9082~VvTfc2BcVBcFLaMuzWNG96WYrhXK8PVyh8ymk3FL7Am4Q22VRKJLCWaUWURLeGtw",
+      "canvasConnectedAt": "2025-09-23T19:29:58.040Z",
+      "name": "Teni"
+    },
+    {
+      "id": "1b03fb67-cd97-4f16-91d9-b2b14f154bc1",
+      "email": "slime4band@gmail.com",
+      "passwordHash": "$2b$10$SUlZL6yitRK/5X/4rK0xyupcTR.UmJt1B70uVVDp9JwredavIeAD2",
+      "createdAt": "2025-09-23T20:39:21.471Z"
+    }
+  ]
+}

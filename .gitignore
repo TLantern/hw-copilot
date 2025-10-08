@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+.env.local
+env.local
+.venv/
+node_modules/
+*.sqlite3
+alembic/*.log
+.data/
+.playwright/

@@ -1,0 +1,44 @@
+{
+  "test_timestamp": "2025-09-20T21:19:42.860466",
+  "assignment_id": "f76af64d-f6a0-41a3-abdb-8b209378ec2e",
+  "assignment_details": {
+    "title": "The Impact of Artificial Intelligence on Healthcare",
+    "instructions": "Write a 600-word essay analyzing how artificial intelligence is transforming healthcare delivery. Focus on specific applications like diagnostic imaging, drug discovery, and patient care. Discuss both the benefits and potential risks, including ethical considerations around patient privacy and algorithmic bias. Include concrete examples from recent developments in medical AI.",
+    "status": "review"
+  },
+  "generation_metrics": {
+    "word_count": 364,
+    "target_words": 600,
+    "meets_length_requirement": false,
+    "coverage_score": 0.7,
+    "ai_confidence": 0.75,
+    "citation_count": 3
+  },
+  "content_analysis": {
+    "likely_ai_generated": true,
+    "likely_fallback": true,
+    "healthcare_terms_found": [
+      "healthcare"
+    ],
+    "ai_terms_found": [
+      "artificial intelligence",
+      "ai"
+    ],
+    "topic_relevance_score": 0.23076923076923078,
+    "has_introduction": true,
+    "has_conclusion": true,
+    "paragraph_count": 6
+  },
+  "quality_assessment": {
+    "structure_quality": true,
+    "content_specificity": false,
+    "writing_style": "academic",
+    "overall_grade": "C"
+  },
+  "system_performance": {
+    "processing_time_seconds": 0.81,
+    "api_key_configured": false,
+    "pipeline_success": true,
+    "error_count": 0
+  }
+}

@@ -1,0 +1,8 @@
+# Start the database and Redis services
+docker compose -f infra/docker-compose.yml up -d
+
+cd /Users/tenbandz/Code/hw-copilot/apps/api
+python3 -m app.init_db
+uvicorn app.main:app --reload
+
+rq worker hw-pipeline

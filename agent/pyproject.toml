@@ -1,0 +1,23 @@
+[tool.poetry]
+name = "hw-helper-agent"
+version = "0.1.0"
+description = "Agent that classifies assignments and generates drafts"
+
+[tool.poetry.dependencies]
+python = ">=3.11,<3.13"
+openai = "^1.50.0"
+playwright = "^1.47.0"
+httpx = "^0.27.0"
+pydantic = "^2.8.2"
+python-dotenv = "^1.0.0"
+langchain-openai = "^0.2.0"
+langchain-core = "^0.3.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.2.0"
+black = "^24.8.0"
+ruff = "^0.6.4"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

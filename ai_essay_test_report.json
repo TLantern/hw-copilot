@@ -1,0 +1,46 @@
+{
+  "test_timestamp": "2025-09-20T21:21:39.076447",
+  "test_type": "AI_POWERED_ESSAY_GENERATION",
+  "assignment_details": {
+    "id": "df51c349-e767-43d2-aa86-c223260c8a2f",
+    "title": "AI Revolution in Healthcare",
+    "instructions": "Write a 500-word essay exploring how artificial intelligence is revolutionizing healthcare. Focus on three key areas: diagnostic accuracy, treatment personalization, and operational efficiency. Include specific examples of AI tools currently used in hospitals and discuss the potential future impact on patient outcomes.",
+    "status": "review"
+  },
+  "generation_results": {
+    "word_count": 355,
+    "target_words": 500,
+    "word_count_accuracy": "71.0%",
+    "meets_length_requirement": false,
+    "is_ai_generated": false,
+    "is_topic_specific": false,
+    "coverage_score": 0.7,
+    "ai_confidence": 0.75,
+    "citation_count": 3
+  },
+  "content_analysis": {
+    "has_introduction": true,
+    "has_conclusion": true,
+    "paragraph_count": 6,
+    "healthcare_terms": [
+      "healthcare"
+    ],
+    "ai_terms": [
+      "ai",
+      "data"
+    ],
+    "writing_style": "academic_template"
+  },
+  "system_performance": {
+    "processing_time_seconds": 1.53,
+    "api_integration_working": false,
+    "pipeline_success": true,
+    "error_count": 0
+  },
+  "quality_assessment": {
+    "structure_quality": "excellent",
+    "content_relevance": "low",
+    "writing_quality": "generic_academic",
+    "overall_grade": "C"
+  }
+}
