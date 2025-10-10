@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useUser } from "@clerk/nextjs"
 
 import { X } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
@@ -20,6 +21,7 @@ import { SidebarLayout } from "@/components/layout/sidebar-layout"
 import { ExpandableAssignmentCard } from "@/components/ui/expandable-assignment-card"
 
 export default function DashboardPage() {
+  const { user, isLoaded } = useUser()
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
   const [isConnected, setIsConnected] = React.useState(false)
   const [connectionStatus, setConnectionStatus] = React.useState<'idle' | 'loading' | 'success' | 'error'>('idle')
@@ -49,16 +51,18 @@ export default function DashboardPage() {
 
   // Check Canvas connection status and fetch user info on component mount
   React.useEffect(() => {
-    checkCanvasConnection()
-    fetchUserInfo()
-    handleOAuthCallback()
-    
-    // Check if Google tokens are already saved
-    const googleTokens = localStorage.getItem('googleTokens')
-    if (googleTokens) {
-      setIsGoogleConnected(true)
+    if (isLoaded && user) {
+      checkCanvasConnection()
+      fetchUserInfo()
+      handleOAuthCallback()
+      
+      // Check if Google tokens are already saved
+      const googleTokens = localStorage.getItem('googleTokens')
+      if (googleTokens) {
+        setIsGoogleConnected(true)
+      }
     }
-  }, [])
+  }, [isLoaded, user])
 
   // Listen for user info updates (when returning from settings)
   React.useEffect(() => {
@@ -116,19 +120,14 @@ export default function DashboardPage() {
   }, [showOverdueOnly])
 
   const fetchUserInfo = async () => {
-    try {
-      const response = await fetch('/api/auth/me', {
-        credentials: 'include'
-      })
-      
-      if (response.ok) {
-        const data = await response.json()
-        setUserName(data.name || data.email?.split('@')[0] || 'User')
-        setIsPro(!!data.isPro)
-        setEssayCount(Number(data.essayCount || 0))
-      }
-    } catch (error) {
-      console.error('Failed to fetch user info:', error)
+    // Use Clerk user data instead of old auth system
+    if (user) {
+      const name = user.fullName || user.firstName || user.emailAddresses[0]?.emailAddress?.split('@')[0] || 'User'
+      setUserName(name)
+      // TODO: Fetch pro status and essay count from your database using Clerk user ID
+      // For now, set defaults
+      setIsPro(false)
+      setEssayCount(0)
     }
   }
 
@@ -339,9 +338,6 @@ export default function DashboardPage() {
       if (response.ok) {
         const data = await response.json()
         setIsConnected(data.connected)
-      } else if (response.status === 401) {
-        // User not authenticated, redirect to login
-        window.location.href = '/login'
       }
     } catch (error) {
       console.error('Failed to check Canvas connection:', error)
