@@ -138,6 +138,33 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
 
+    // Paywall: Check limits for tone changes
+    const unlimitedEmail = (authUser.email || '').toLowerCase() === 'teniowojori@gmail.com';
+    const isPro = !!authUser.isPro;
+    const essayCount = authUser.essayCount ?? 0;
+
+    // Free users: limit to 2 essays
+    if (!isPro && !unlimitedEmail && essayCount >= 2) {
+      return NextResponse.json({
+        success: false,
+        error: 'Upgrade to Pro to continue adjusting tone',
+        code: 'PAYWALL',
+        essayCount,
+        limit: 2
+      }, { status: 402 });
+    }
+
+    // Pro users: limit to 10 essays
+    if (isPro && !unlimitedEmail && essayCount >= 10) {
+      return NextResponse.json({
+        success: false,
+        error: 'You have reached your Pro limit of 10 essays',
+        code: 'PRO_LIMIT',
+        essayCount,
+        limit: 10
+      }, { status: 402 });
+    }
+
     const { essayContent, tone, assignment } = await request.json();
 
     if (!essayContent || !tone) {

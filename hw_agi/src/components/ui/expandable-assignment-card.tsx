@@ -566,8 +566,22 @@ export function ExpandableAssignmentCard({
         
         // Type out the adjusted essay
         await typeEssayContent(adjustedContent);
+      } else if (response.status === 402) {
+        // Paywall hit - redirect to checkout
+        const errorData = await response.json();
+        try {
+          const checkout = await fetch('/api/payments/checkout', { method: 'POST', credentials: 'include' });
+          const data = await checkout.json();
+          if (data.url) {
+            window.location.href = data.url;
+            return;
+          }
+        } catch (e) {}
+        alert(errorData.error || 'Upgrade to Pro to continue adjusting tone');
+        console.error('Paywall hit:', errorData);
       } else {
         console.error('Failed to adjust tone');
+        alert('Failed to adjust tone. Please try again.');
       }
     } catch (error) {
       console.error('Tone adjustment error:', error);
