@@ -1,15 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { verifyAuthToken } from "@/lib/users";
+import { auth } from "@clerk/nextjs/server";
 
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('token')?.value;
-    if (!token) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-
-    const auth = verifyAuthToken(token);
-    if (!auth) return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    const { userId } = await auth();
+    if (!userId) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
 
     const secret = process.env.STRIPE_SECRET_KEY;
     const priceId = process.env.STRIPE_PRICE_ID;
@@ -24,7 +19,7 @@ export async function POST(request: NextRequest) {
     form.append('cancel_url', `${baseUrl}/dashboard?upgradeCanceled=1`);
     form.append('line_items[0][price]', priceId);
     form.append('line_items[0][quantity]', '1');
-    form.append('metadata[userId]', auth.userId);
+    form.append('metadata[userId]', userId);
 
     const resp = await fetch('https://api.stripe.com/v1/checkout/sessions', {
       method: 'POST',

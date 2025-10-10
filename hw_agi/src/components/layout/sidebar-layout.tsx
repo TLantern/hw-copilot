@@ -3,6 +3,7 @@
 import { Sidebar, SidebarBody, SidebarLink } from "@/components/ui/sidebar"
 import { IconDashboard, IconSettings, IconLogout } from "@tabler/icons-react"
 import { useState } from "react"
+import { useClerk } from "@clerk/nextjs"
 
 const links = [
   {
@@ -19,19 +20,10 @@ const links = [
 
 export function SidebarLayout({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
+  const { signOut } = useClerk()
 
   const handleLogout = async () => {
-    try {
-      const response = await fetch('/api/auth/logout', {
-        method: 'POST',
-        credentials: 'include'
-      })
-      if (response.ok) {
-        window.location.href = '/login'
-      }
-    } catch (error) {
-      console.error('Logout error:', error)
-    }
+    await signOut({ redirectUrl: '/login' })
   }
 
   return (
@@ -48,12 +40,10 @@ export function SidebarLayout({ children }: { children: React.ReactNode }) {
           <div>
             <button 
               onClick={handleLogout}
-              className="flex items-center justify-start gap-2 group/sidebar py-2 w-full"
+              className="flex items-center justify-start gap-2 group/sidebar py-2 w-full hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-md px-2 transition-colors"
+              title="Logout"
             >
               <IconLogout className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
-              <span className="text-neutral-700 dark:text-neutral-200 text-sm group-hover/sidebar:translate-x-1 transition duration-150 whitespace-pre">
-                Logout
-              </span>
             </button>
           </div>
         </SidebarBody>

@@ -124,10 +124,14 @@ export default function DashboardPage() {
     if (user) {
       const name = user.fullName || user.firstName || user.emailAddresses[0]?.emailAddress?.split('@')[0] || 'User'
       setUserName(name)
-      // TODO: Fetch pro status and essay count from your database using Clerk user ID
-      // For now, set defaults
-      setIsPro(false)
-      setEssayCount(0)
+      
+      // Check pro status from Clerk metadata
+      const isPro = user.publicMetadata?.isPro === true
+      setIsPro(isPro)
+      
+      // Essay count can be stored in metadata or fetched from your DB
+      const essayCount = (user.publicMetadata?.essayCount as number) || 0
+      setEssayCount(essayCount)
     }
   }
 
