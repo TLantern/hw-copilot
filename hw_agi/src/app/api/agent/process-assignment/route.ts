@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { findUserById, verifyAuthToken, incrementEssayCount } from "@/lib/users";
-import { cookies } from "next/headers";
+import { auth, clerkClient, currentUser as getCurrentUser } from "@clerk/nextjs/server";
 import { google } from 'googleapis';
 
 // Helper function to extract text from uploaded files
@@ -1176,26 +1175,26 @@ export async function POST(request: NextRequest) {
   try {
     console.log('🚀 Agent API endpoint called');
 
-    // Get authentication token from cookies
-    const cookieStore = await cookies();
-    const token = cookieStore.get('token')?.value;
-
-    let canvasUrl, canvasToken;
-    let currentUser: any = null;
-    if (token) {
-      // Verify the token
-      const authUser = verifyAuthToken(token);
-      if (authUser) {
-        // Get user details for Canvas credentials
-        const user = findUserById(authUser.userId);
-        currentUser = user;
-        if (user && user.canvasUrl && user.canvasApiToken) {
-          canvasUrl = user.canvasUrl;
-          canvasToken = user.canvasApiToken;
-          console.log('✅ Canvas credentials found from user session');
-        }
-      }
+    // Get Clerk authenticated user
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
+
+    // Get Canvas credentials from Clerk metadata
+    const canvasUrl = user.publicMetadata?.canvasUrl as string | undefined;
+    const canvasToken = user.publicMetadata?.canvasApiToken as string | undefined;
+    
+    if (canvasUrl && canvasToken) {
+      console.log('✅ Canvas credentials found from user metadata');
+    }
+
+    const currentUser = {
+      id: user.id,
+      email: user.emailAddresses[0]?.emailAddress || '',
+      isPro: user.publicMetadata?.isPro === true,
+      essayCount: (user.publicMetadata?.essayCount as number) || 0
+    };
 
     // Parse request body (either JSON or FormData)
     let assignment, assignmentId, googleTokens, documents = [];
@@ -1273,21 +1272,34 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Paywall: allow unlimited for specific email, pro users, and first 2 essays for others
+    // Paywall: unlimited for specific email, 10 essays for pro users, 2 for free users
     if (!currentUser) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
 
     const unlimitedEmail = (currentUser.email || '').toLowerCase() === 'teniowojori@gmail.com';
-    const isPro = !!currentUser.isPro || unlimitedEmail;
+    const isPro = !!currentUser.isPro;
     const essayCount = currentUser.essayCount ?? 0;
 
-    if (!isPro && essayCount >= 2) {
+    // Free users: limit to 2 essays
+    if (!isPro && !unlimitedEmail && essayCount >= 2) {
       return NextResponse.json({
         success: false,
-        error: 'Upgrade required after 2 essays',
+        error: 'Upgrade to Pro to continue generating essays',
         code: 'PAYWALL',
-        essayCount
+        essayCount,
+        limit: 2
+      }, { status: 402 });
+    }
+
+    // Pro users: limit to 10 essays
+    if (isPro && !unlimitedEmail && essayCount >= 10) {
+      return NextResponse.json({
+        success: false,
+        error: 'You have reached your Pro limit of 10 essays',
+        code: 'PRO_LIMIT',
+        essayCount,
+        limit: 10
       }, { status: 402 });
     }
 
@@ -1304,10 +1316,16 @@ export async function POST(request: NextRequest) {
       console.log('✅ Agent processing completed:', result.success);
 
       if (result.success) {
-        // Increment usage for non-pro users
-        if (!isPro) {
-          incrementEssayCount(currentUser.id);
-        }
+        // Increment essay count in Clerk metadata for all users
+        const client = await clerkClient();
+        const newEssayCount = currentUser.essayCount + 1;
+        await client.users.updateUserMetadata(user.id, {
+          publicMetadata: {
+            ...user.publicMetadata,
+            essayCount: newEssayCount
+          }
+        });
+        console.log(`📊 Updated essay count to ${newEssayCount}`);
         console.log('🎉 Returning successful result');
         return NextResponse.json({
           success: true,

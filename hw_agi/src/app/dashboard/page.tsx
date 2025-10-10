@@ -596,13 +596,13 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Upgrade banner for non-pro after 2 essays */}
+        {/* Upgrade banner for free users after 2 essays */}
         {!isPro && essayCount >= 2 && (
           <div className="mb-8 max-w-4xl mx-auto">
             <div className="p-4 rounded-lg border bg-purple-50 flex items-center justify-between">
               <div>
-                <div className="font-semibold">Upgrade to continue generating unlimited essays</div>
-                <p className="text-sm text-muted-foreground">You've reached your free limit. Unlock unlimited generations and priority features.</p>
+                <div className="font-semibold">Upgrade to Pro for 10 essays</div>
+                <p className="text-sm text-muted-foreground">You've used {essayCount}/2 free essays. Upgrade to Pro to get 10 essays total.</p>
               </div>
               <Button
                 onClick={async () => {
@@ -614,8 +614,20 @@ export default function DashboardPage() {
                 }}
                 className="bg-black text-white hover:bg-gray-800"
               >
-                Upgrade
+                Upgrade to Pro
               </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Pro limit banner - reached 10 essays */}
+        {isPro && essayCount >= 10 && (
+          <div className="mb-8 max-w-4xl mx-auto">
+            <div className="p-4 rounded-lg border bg-orange-50 flex items-center justify-between">
+              <div>
+                <div className="font-semibold">Pro limit reached</div>
+                <p className="text-sm text-muted-foreground">You've used all 10 Pro essays. Contact support for more.</p>
+              </div>
             </div>
           </div>
         )}
