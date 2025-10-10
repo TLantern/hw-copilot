@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { verifyAuthToken } from "@/lib/users";
+import { currentUser as getCurrentUser } from "@clerk/nextjs/server";
 
 // Helper functions from main agent
 function removeEmDashes(text: string): string {
@@ -126,22 +125,23 @@ async function checkAIDetection(text: string, saplingApiKey: string): Promise<{ 
 
 export async function POST(request: NextRequest) {
   try {
-    // Get authentication token
-    const cookieStore = await cookies();
-    const token = cookieStore.get('token')?.value;
-    if (!token) {
+    // Get Clerk authenticated user
+    const user = await getCurrentUser();
+    if (!user) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
 
-    const authUser = verifyAuthToken(token);
-    if (!authUser) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
-    }
+    const currentUserData = {
+      id: user.id,
+      email: user.emailAddresses[0]?.emailAddress || '',
+      isPro: user.publicMetadata?.isPro === true,
+      essayCount: (user.publicMetadata?.essayCount as number) || 0
+    };
 
     // Paywall: Check limits for tone changes
-    const unlimitedEmail = (authUser.email || '').toLowerCase() === 'teniowojori@gmail.com';
-    const isPro = !!authUser.isPro;
-    const essayCount = authUser.essayCount ?? 0;
+    const unlimitedEmail = (currentUserData.email || '').toLowerCase() === 'teniowojori@gmail.com';
+    const isPro = !!currentUserData.isPro;
+    const essayCount = currentUserData.essayCount ?? 0;
 
     // Free users: limit to 2 essays
     if (!isPro && !unlimitedEmail && essayCount >= 2) {
