@@ -2,7 +2,7 @@
 
 import React, { useRef, useEffect, useState } from "react";
 import { motion, AnimatePresence, useTransform } from "framer-motion";
-import { Clock, FileText, User, CheckCircle2, ArrowRight, X, Save, FileText as GoogleDocs, ChevronDown, ChevronUp, Upload, File } from "lucide-react";
+import { Clock, FileText, User, CheckCircle2, ArrowRight, X, Save, FileText as GoogleDocs, ChevronDown, ChevronUp, Upload, File, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { useExpandable } from "@/hooks/use-expandable";
 import { Jelly } from 'ldrs/react';
 import 'ldrs/react/Jelly.css';
 import { CardContainer, CardBody, CardItem } from "@/components/ui/shadcn-io/3d-card";
+import { GlassCard } from '@developer-hub/liquid-glass';
 
 interface Assignment {
   id: string;
@@ -71,6 +72,13 @@ export function ExpandableAssignmentCard({
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessingDocs, setIsProcessingDocs] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  
+  // Regenerate confirmation modal state
+  const [showRegenerateModal, setShowRegenerateModal] = useState(false);
+  
+  // Tone adjustment state
+  const [toneValue, setToneValue] = useState(50); // 0=formal, 50=balanced, 100=professional
+  const [isAdjustingTone, setIsAdjustingTone] = useState(false);
   
   // Refs for cleanup
   const messageIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -170,6 +178,23 @@ export function ExpandableAssignmentCard({
       });
     }
   }, [isExpanded, animatedHeight, agentResult]); // Fixed: removed reasoningText reference
+
+  // Load saved essay from localStorage when card expands
+  useEffect(() => {
+    if (isExpanded && !agentResult) {
+      try {
+        const storageKey = `essay_${assignment.id}`;
+        const savedEssay = localStorage.getItem(storageKey);
+        if (savedEssay) {
+          setAgentResult(savedEssay);
+          setDisplayedEssay(savedEssay);
+          console.log('Loaded saved essay from localStorage');
+        }
+      } catch (error) {
+        console.error('Failed to load essay from localStorage:', error);
+      }
+    }
+  }, [isExpanded, assignment.id]);
 
   // Cleanup function for message cycling
   const cleanupMessageCycling = () => {
@@ -371,6 +396,15 @@ export function ExpandableAssignmentCard({
     setAgentResult(editedEssay);
     setIsEditingEssay(false);
     setHasUnsavedChanges(false);
+    
+    // Save to localStorage using assignment ID as key
+    try {
+      const storageKey = `essay_${assignment.id}`;
+      localStorage.setItem(storageKey, editedEssay);
+      console.log('Essay saved to localStorage');
+    } catch (error) {
+      console.error('Failed to save essay to localStorage:', error);
+    }
   };
 
   const handleCancelEdit = () => {
@@ -471,6 +505,104 @@ export function ExpandableAssignmentCard({
       console.error('Google Docs error:', error);
       alert(`Error creating Google Doc: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
+  };
+
+  const handleRegenerateEssay = () => {
+    // Show confirmation modal
+    setShowRegenerateModal(true);
+  };
+
+  const handleToneAdjustment = async (value: number) => {
+    if (!agentResult || isAdjustingTone) return;
+    
+    setToneValue(value);
+    setIsAdjustingTone(true);
+    
+    try {
+      // Determine tone label
+      let toneLabel = 'balanced';
+      if (value < 33) {
+        toneLabel = 'informal';
+      } else if (value > 66) {
+        toneLabel = 'professional';
+      }
+      
+      const response = await fetch('/api/agent/adjust-tone', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          essayContent: displayedEssay || agentResult,
+          tone: toneLabel,
+          assignment: assignment
+        })
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        const adjustedContent = result.adjustedEssay || result.output;
+        
+        setAgentResult(adjustedContent);
+        setDisplayedEssay('');
+        
+        // Update metadata with AI detection score if available
+        if (result.aiDetectionScore) {
+          setAgentMetadata((prev: any) => ({
+            ...prev,
+            aiDetectionScore: result.aiDetectionScore
+          }));
+          console.log(`📊 Tone-adjusted AI Detection: ${result.aiDetectionScore}%`);
+        }
+        
+        // Save adjusted essay to localStorage
+        try {
+          const storageKey = `essay_${assignment.id}`;
+          localStorage.setItem(storageKey, adjustedContent);
+        } catch (error) {
+          console.error('Failed to save adjusted essay:', error);
+        }
+        
+        // Type out the adjusted essay
+        await typeEssayContent(adjustedContent);
+      } else {
+        console.error('Failed to adjust tone');
+      }
+    } catch (error) {
+      console.error('Tone adjustment error:', error);
+    } finally {
+      setIsAdjustingTone(false);
+    }
+  };
+
+  const confirmRegenerateEssay = () => {
+    // Close modal
+    setShowRegenerateModal(false);
+    
+    // Clear existing essay data
+    setAgentResult(null);
+    setDisplayedEssay('');
+    setEditedEssay('');
+    setIsEditingEssay(false);
+    setHasUnsavedChanges(false);
+    setAgentMetadata(null);
+    
+    // Clear from localStorage
+    try {
+      const storageKey = `essay_${assignment.id}`;
+      localStorage.removeItem(storageKey);
+      console.log('Cleared saved essay from localStorage');
+    } catch (error) {
+      console.error('Failed to clear essay from localStorage:', error);
+    }
+    
+    // Start fresh processing (show document upload)
+    setShowDocumentUpload(true);
+  };
+
+  const cancelRegenerateEssay = () => {
+    setShowRegenerateModal(false);
   };
 
   const generateFlashcards = async () => {
@@ -574,6 +706,15 @@ export function ExpandableAssignmentCard({
         setEditedEssay('');
         setHasUnsavedChanges(false);
         
+        // Save the new essay to localStorage
+        try {
+          const storageKey = `essay_${assignment.id}`;
+          localStorage.setItem(storageKey, displayContent);
+          console.log('New essay saved to localStorage');
+        } catch (error) {
+          console.error('Failed to save new essay to localStorage:', error);
+        }
+        
         // Stop loading animation immediately after API call completes
         setIsAssigningAgent(false);
         // Clean up message cycling
@@ -586,6 +727,19 @@ export function ExpandableAssignmentCard({
           // If no essay content, show the result immediately
           setDisplayedEssay(displayContent);
         }
+      } else if (response.status === 402) {
+        // Upgrade required
+        try {
+          const checkout = await fetch('/api/payments/checkout', { method: 'POST', credentials: 'include' });
+          const data = await checkout.json();
+          if (data.url) {
+            window.location.href = data.url;
+            return;
+          }
+        } catch (e) {}
+        setAgentResult('Upgrade required to continue.');
+        setIsAssigningAgent(false);
+        cleanupMessageCycling();
       } else {
         setAgentResult('Error: Failed to process assignment with agent');
         setAgentMetadata(null);
@@ -1021,18 +1175,13 @@ export function ExpandableAssignmentCard({
                                       <span className="text-gray-600">
                                         {getWordCount(editedEssay)} words
                                       </span>
-                                      {agentMetadata?.aiDetectionScore && (
-                                        <span className={`text-xs ${parseFloat(agentMetadata.aiDetectionScore) < 15 ? 'text-green-600' : 'text-orange-600'}`}>
-                                          {agentMetadata.aiDetectionScore}% AI
-                                        </span>
-                                      )}
                                     </div>
                                     <Button
                                       size="sm"
                                       variant="outline"
                                       onClick={handleSaveEssay}
                                       disabled={!hasUnsavedChanges}
-                                      className="bg-gray-100 hover:bg-gray-200 hover:scale-105 hover:shadow-md border-gray-300 cursor-pointer transition-all duration-200"
+                                      className="bg-gray-100 hover:bg-gray-200 border-gray-300 cursor-pointer transition-colors duration-200"
                                     >
                                       <Save className="h-4 w-4 mr-1" />
                                       Save
@@ -1043,34 +1192,109 @@ export function ExpandableAssignmentCard({
                                     <span className="text-gray-600">
                                       {getWordCount(displayedEssay || agentResult || '')} words
                                     </span>
-                                    {agentMetadata?.aiDetectionScore && (
-                                      <span className={`text-xs ${parseFloat(agentMetadata.aiDetectionScore) < 15 ? 'text-green-600' : 'text-orange-600'}`}>
-                                        {agentMetadata.aiDetectionScore}% AI
-                                      </span>
-                                    )}
                                   </div>
                                 )}
                                 <Button
                                   size="sm"
                                   variant="outline"
                                   onClick={handleLoadToGoogleDocs}
-                                  className="bg-blue-50 hover:bg-blue-100 hover:scale-105 hover:shadow-md border-blue-300 text-blue-700 cursor-pointer transition-all duration-200"
+                                  className="bg-blue-50 hover:bg-blue-100 border-blue-300 text-blue-700 cursor-pointer transition-colors duration-200"
                                 >
                                   <GoogleDocs className="h-4 w-4 mr-1" />
                                   Google Docs
                                 </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={handleRegenerateEssay}
+                                  className="bg-purple-50 hover:bg-purple-100 border-purple-300 text-purple-700 cursor-pointer transition-colors duration-200"
+                                >
+                                  <RefreshCw className="h-4 w-4 mr-1" />
+                                  Regenerate
+                                </Button>
                               </div>
                             </CardItem>
+                            
+                            {/* Tone Adjustment Slider */}
+                            <div className="mt-4 mb-6">
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between text-xs text-gray-600">
+                                  <span className="font-medium">Informal</span>
+                                  <span className="font-semibold text-sm text-gray-700">Writing Tone</span>
+                                  <span className="font-medium">Professional</span>
+                                </div>
+                                <div className="relative pt-1 pb-1">
+                                  <input
+                                    type="range"
+                                    min="0"
+                                    max="100"
+                                    value={toneValue}
+                                    onChange={(e) => {
+                                      const newValue = Number(e.target.value);
+                                      setToneValue(newValue);
+                                    }}
+                                    onMouseUp={(e) => {
+                                      const newValue = Number((e.target as HTMLInputElement).value);
+                                      handleToneAdjustment(newValue);
+                                    }}
+                                    onTouchEnd={(e) => {
+                                      const newValue = Number((e.target as HTMLInputElement).value);
+                                      handleToneAdjustment(newValue);
+                                    }}
+                                    disabled={isAdjustingTone || isEditingEssay}
+                                    className="w-full h-2 bg-gradient-to-r from-blue-200 via-gray-200 to-purple-200 rounded-lg appearance-none cursor-pointer 
+                                    [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 
+                                    [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-gray-700 [&::-webkit-slider-thumb]:cursor-grab
+                                    [&::-webkit-slider-thumb]:hover:bg-gray-800 [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-webkit-slider-thumb]:transition-all
+                                    [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:hover:shadow-lg
+                                    [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:rounded-full 
+                                    [&::-moz-range-thumb]:bg-gray-700 [&::-moz-range-thumb]:cursor-grab [&::-moz-range-thumb]:border-0
+                                    [&::-moz-range-thumb]:hover:bg-gray-800 [&::-moz-range-thumb]:active:cursor-grabbing [&::-moz-range-thumb]:transition-all
+                                    [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:hover:shadow-lg
+                                    disabled:opacity-50 disabled:cursor-not-allowed"
+                                  />
+                                </div>
+                                {isAdjustingTone && (
+                                  <div className="text-xs text-center text-gray-600 flex items-center justify-center gap-2">
+                                    <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-gray-600"></div>
+                                    <span>Adjusting tone...</span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            
                             <CardItem
                               translateZ="60"
                               className="relative overflow-visible"
                             >
-                              {isEditingEssay ? (
+                              {isAdjustingTone ? (
+                                <div className="relative border border-gray-300 rounded-lg p-8 flex flex-col items-center justify-center min-h-[400px] overflow-hidden shadow-2xl">
+                                  {/* Gradient background */}
+                                  <div className="absolute inset-0 bg-gradient-to-br from-blue-900 via-purple-900 to-indigo-900 opacity-90"></div>
+                                  <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-blue-800/20 to-purple-800/30"></div>
+                                  
+                                  {/* Content */}
+                                  <div className="relative z-10 flex flex-col items-center justify-center">
+                                    <Jelly
+                                      size="40"
+                                      speed="0.9"
+                                      color="white" 
+                                    />
+                                    
+                                    <div className="mt-4 text-center">
+                                      <div className="text-sm text-white/90 font-mono">
+                                        Rewriting with {toneValue < 33 ? 'informal' : toneValue > 66 ? 'professional' : 'balanced'} tone...
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : isEditingEssay ? (
                                 <textarea
                                   value={editedEssay}
                                   onChange={handleEssayChange}
-                                  className="w-full h-full p-4 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-gray-700 leading-relaxed overflow-visible"
+                                  className="w-full min-h-[500px] p-4 border border-gray-300 bg-gray-50 rounded-lg resize-y focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-gray-700 whitespace-pre-wrap leading-relaxed overflow-auto"
                                   placeholder="Edit your essay here..."
+                                  style={{ height: 'auto', minHeight: '500px' }}
                                 />
                               ) : (
                                  <div
@@ -1172,6 +1396,39 @@ export function ExpandableAssignmentCard({
           </motion.div>
         </CardContent>
       </Card>
+
+      {/* Regenerate Confirmation Modal */}
+      {showRegenerateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <GlassCard
+            shadowMode={true}
+            cornerRadius={16}
+            className="max-w-md mx-auto"
+          >
+            <div className="p-8">
+              <h3 className="text-xl font-bold mb-4 text-gray-900">Regenerate Essay</h3>
+              <p className="text-gray-700 mb-6">
+                Are you sure you want to regenerate this essay? This will replace your current work and start from scratch.
+              </p>
+              <div className="flex gap-3 justify-end">
+                <Button
+                  onClick={cancelRegenerateEssay}
+                  variant="outline"
+                  className="px-6 border-gray-300 text-gray-700 hover:bg-gray-100 transition-colors"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={confirmRegenerateEssay}
+                  className="px-6 bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                >
+                  OK
+                </Button>
+              </div>
+            </div>
+          </GlassCard>
+        </div>
+      )}
     </motion.div>
   );
 }

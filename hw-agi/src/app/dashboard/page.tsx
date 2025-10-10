@@ -27,6 +27,9 @@ export default function DashboardPage() {
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [isAnimating, setIsAnimating] = React.useState(false)
   const [isDismissed, setIsDismissed] = React.useState(false)
+  const [isGoogleConnected, setIsGoogleConnected] = React.useState(false)
+  const [isGoogleDialogOpen, setIsGoogleDialogOpen] = React.useState(false)
+  const [isGoogleDismissed, setIsGoogleDismissed] = React.useState(false)
   const [assignments, setAssignments] = React.useState<any[]>([])
   const [loadingAssignments, setLoadingAssignments] = React.useState(false)
   const [hasMoreAssignments, setHasMoreAssignments] = React.useState(false)
@@ -40,13 +43,21 @@ export default function DashboardPage() {
   const [fullPageAssignmentId, setFullPageAssignmentId] = React.useState<string | null>(null)
   const [hideOthersDelayed, setHideOthersDelayed] = React.useState<string | null>(null)
   const [showOverdueOnly, setShowOverdueOnly] = React.useState(false)
-  const [assignmentType, setAssignmentType] = React.useState("all")
+  const [assignmentType, setAssignmentType] = React.useState("essays")
+  const [isPro, setIsPro] = React.useState(false)
+  const [essayCount, setEssayCount] = React.useState(0)
 
   // Check Canvas connection status and fetch user info on component mount
   React.useEffect(() => {
     checkCanvasConnection()
     fetchUserInfo()
     handleOAuthCallback()
+    
+    // Check if Google tokens are already saved
+    const googleTokens = localStorage.getItem('googleTokens')
+    if (googleTokens) {
+      setIsGoogleConnected(true)
+    }
   }, [])
 
   // Listen for user info updates (when returning from settings)
@@ -112,7 +123,9 @@ export default function DashboardPage() {
       
       if (response.ok) {
         const data = await response.json()
-        setUserName(data.email?.split('@')[0] || 'User')
+        setUserName(data.name || data.email?.split('@')[0] || 'User')
+        setIsPro(!!data.isPro)
+        setEssayCount(Number(data.essayCount || 0))
       }
     } catch (error) {
       console.error('Failed to fetch user info:', error)
@@ -129,6 +142,8 @@ export default function DashboardPage() {
       try {
         const tokenData = JSON.parse(decodeURIComponent(tokens))
         localStorage.setItem('googleTokens', JSON.stringify(tokenData))
+        setIsGoogleConnected(true)
+        setIsGoogleDialogOpen(false)
         
         // Clean up URL parameters
         const newUrl = new URL(window.location.href)
@@ -148,6 +163,30 @@ export default function DashboardPage() {
       newUrl.searchParams.delete('oauth_error')
       window.history.replaceState({}, '', newUrl.toString())
     }
+  }
+
+  const handleGoogleConnect = async () => {
+    try {
+      const response = await fetch('/api/google/oauth', {
+        credentials: 'include'
+      })
+      
+      const data = await response.json()
+      
+      if (data.success && data.authUrl) {
+        // Redirect to Google OAuth
+        window.location.href = data.authUrl
+      } else {
+        setErrorMessage(data.error || 'Failed to initiate Google OAuth')
+      }
+    } catch (error) {
+      console.error('Google OAuth error:', error)
+      setErrorMessage('Network error. Please try again.')
+    }
+  }
+
+  const handleGoogleDismissCard = () => {
+    setIsGoogleDismissed(true)
   }
 
   const getCacheKey = () => `assignments_${userName}_cache`
@@ -377,103 +416,129 @@ export default function DashboardPage() {
 
 
 
-  // Don't show Canvas card if user is connected or has dismissed it
-  const showCanvasCard = !isConnected && !isDismissed && !isAnimating
-
   return (
     <SidebarLayout>
       <div className="min-h-screen bg-background">
         <main className="container mx-auto px-4 py-8">
-        {/* Canvas Connect Card - Only show if not connected and not dismissed */}
-        {showCanvasCard && (
-          <div 
-            className={`mb-8 border p-6 rounded-lg max-w-2xl mx-auto w-full transition-all duration-700 ease-in-out relative ${
-              isAnimating 
-                ? 'transform -translate-y-8 opacity-0 pointer-events-none' 
-                : 'transform translate-y-0 opacity-100'
-            }`}
-          >
-            {/* X button to dismiss */}
-            <button
-              onClick={handleDismissCard}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors"
-              aria-label="Dismiss Canvas connection card"
-            >
-              <X className="size-5" />
-            </button>
 
-            <div className="flex items-center justify-between pr-8">
-              <div className="flex-1">
-                <h3 className="text-lg font-semibold mb-1">Connect your Canvas</h3>
-                <p className="text-muted-foreground text-sm">
-                  Link your Canvas account to automatically sync assignments and grades.
-                </p>
-                {connectionStatus === 'success' && !isAnimating && (
-                  <p className="text-green-600 text-sm mt-2">✓ Canvas connected successfully!</p>
-                )}
-              </div>
-              <div className="flex items-center gap-8 ml-6">
-                <img 
-                  src="/canvas.png" 
-                  alt="Canvas Logo" 
-                  className="w-12 h-12 object-contain"
-                />
-                <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button variant="default">Connect</Button>
-                  </DialogTrigger>
-                  <DialogContent className="sm:max-w-[425px]">
-                    <DialogHeader>
-                      <DialogTitle>Connect to Canvas</DialogTitle>
-                      <DialogDescription>
-                        Enter your Canvas credentials to sync your assignments and grades.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <form className="space-y-4" onSubmit={handleCanvasSubmit}>
-                      {errorMessage && (
-                        <div className="text-red-600 text-sm bg-red-50 p-3 rounded-md">
-                          {errorMessage}
+        <div className="mb-8">
+          <h2 className="text-3xl font-bold mb-2">
+            {typedText || 'Dashboard'}
+            {isTyping && <span className="animate-pulse">|</span>}
+          </h2>
+          <p className="text-muted-foreground">
+            Manage your homework assignments and track your progress.
+          </p>
+        </div>
+
+        {/* Canvas Connect Card - Only show if not connected and not dismissed */}
+        {!isConnected && !isDismissed && (
+          <div className="mb-8">
+            <div 
+              className={`border p-6 rounded-lg max-w-4xl mx-auto w-full transition-all duration-700 ease-in-out relative ${
+                isAnimating 
+                  ? 'transform -translate-y-8 opacity-0 pointer-events-none' 
+                  : 'transform translate-y-0 opacity-100'
+              }`}
+            >
+              {/* X button to dismiss */}
+              <button
+                onClick={handleDismissCard}
+                className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors"
+                aria-label="Dismiss Canvas connection card"
+              >
+                <X className="size-5" />
+              </button>
+
+              <div className="flex items-center justify-between pr-8">
+                <div className="flex-1">
+                  <h3 className="text-lg font-semibold mb-1">Connect your Canvas</h3>
+                  <p className="text-muted-foreground text-sm">
+                    Link your Canvas account to automatically sync assignments and grades.
+                  </p>
+                  {connectionStatus === 'success' && !isAnimating && (
+                    <p className="text-green-600 text-sm mt-2">✓ Canvas connected successfully!</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-8 ml-6">
+                  <img 
+                    src="/canvas.png" 
+                    alt="Canvas Logo" 
+                    className="w-12 h-12 object-contain"
+                  />
+                  <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="default">Connect</Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[425px]">
+                      <DialogHeader>
+                        <DialogTitle>Connect to Canvas</DialogTitle>
+                        <DialogDescription>
+                          Enter your Canvas URL and access token to sync your assignments and grades.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <form className="space-y-4" onSubmit={handleCanvasSubmit}>
+                        {errorMessage && (
+                          <div className="text-red-600 text-sm bg-red-50 p-3 rounded-md">
+                            {errorMessage}
+                          </div>
+                        )}
+                        <div className="space-y-2">
+                          <Label htmlFor="canvas-url">Canvas URL</Label>
+                          <Input 
+                            id="canvas-url" 
+                            placeholder="https://your-school.instructure.com" 
+                            type="url"
+                            required
+                            disabled={isSubmitting}
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Example: https://yourschool.instructure.com
+                          </p>
                         </div>
-                      )}
-                      <div className="space-y-2">
-                        <Label htmlFor="canvas-url">Canvas URL</Label>
-                        <Input 
-                          id="canvas-url" 
-                          placeholder="https://your-school.instructure.com" 
-                          type="url"
-                          required
-                          disabled={isSubmitting}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2">
-                          <Label htmlFor="api-token">API Token</Label>
-                          <span className="text-xs text-muted-foreground">**This can be found under settings**</span>
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <Label htmlFor="api-token">Access Token</Label>
+                            <a 
+                              href="https://community.canvaslms.com/t5/Student-Guide/How-do-I-manage-API-access-tokens-as-a-student/ta-p/273" 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              className="text-xs text-purple-600 hover:text-purple-700 underline"
+                            >
+                              How to get token?
+                            </a>
+                          </div>
+                          <Input 
+                            id="api-token" 
+                            placeholder="Enter your Canvas access token" 
+                            type="password"
+                            required
+                            disabled={isSubmitting}
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Generate in Canvas: Account → Settings → New Access Token
+                          </p>
                         </div>
-                        <Input 
-                          id="api-token" 
-                          placeholder="Enter your Canvas API token" 
-                          type="password"
-                          required
-                          disabled={isSubmitting}
-                        />
-                      </div>
-                      <div className="flex justify-end space-x-2 pt-4">
-                        <Button 
-                          type="button" 
-                          variant="outline" 
-                          onClick={() => setIsDialogOpen(false)}
-                          disabled={isSubmitting}
-                        >
-                          Cancel
-                        </Button>
-                        <Button type="submit" disabled={isSubmitting}>
-                          {isSubmitting ? "Connecting..." : "Connect Canvas"}
-                        </Button>
-                      </div>
-                    </form>
-                  </DialogContent>
-                </Dialog>
+                        <div className="flex justify-end space-x-2 pt-4">
+                          <Button 
+                            type="button" 
+                            variant="outline" 
+                            onClick={() => {
+                              setIsDialogOpen(false)
+                              setErrorMessage('')
+                            }}
+                            disabled={isSubmitting}
+                          >
+                            Cancel
+                          </Button>
+                          <Button type="submit" disabled={isSubmitting}>
+                            {isSubmitting ? "Connecting..." : "Connect Canvas"}
+                          </Button>
+                        </div>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+                </div>
               </div>
             </div>
           </div>
@@ -481,7 +546,7 @@ export default function DashboardPage() {
 
         {/* Success animation message */}
         {isAnimating && (
-          <div className="mb-8 max-w-2xl mx-auto">
+          <div className="mb-8 max-w-2xl mx-auto transition-opacity duration-700 ease-out" style={{ animation: 'fadeOut 0.5s ease-out 2.5s forwards' }}>
             <div className="text-center p-6 bg-green-50 border border-green-200 rounded-lg animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="text-green-600 text-lg font-semibold mb-1">
                 🎉 Canvas Connected Successfully!
@@ -493,15 +558,67 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <div className="mb-8">
-          <h2 className="text-3xl font-bold mb-2">
-            {typedText || 'Dashboard'}
-            {isTyping && <span className="animate-pulse">|</span>}
-          </h2>
-          <p className="text-muted-foreground">
-            Manage your homework assignments and track your progress.
-          </p>
-        </div>
+        {/* Google Docs Connect Card - Only show if not connected and not dismissed */}
+        {!isGoogleConnected && !isGoogleDismissed && (
+          <div className="mb-8">
+            <div className="border p-6 rounded-lg max-w-4xl mx-auto w-full transition-all duration-700 ease-in-out relative">
+              {/* X button to dismiss */}
+              <button
+                onClick={handleGoogleDismissCard}
+                className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors"
+                aria-label="Dismiss Google Docs connection card"
+              >
+                <X className="size-5" />
+              </button>
+
+              <div className="flex items-center justify-between pr-8">
+                <div className="flex-1">
+                  <h3 className="text-lg font-semibold mb-1">Connect Google Docs</h3>
+                  <p className="text-muted-foreground text-sm">
+                    Link your Google account to export assignments directly to Google Docs.
+                  </p>
+                </div>
+                <div className="flex items-center gap-8 ml-6">
+                  <img 
+                    src="/docs.png" 
+                    alt="Google Docs Logo" 
+                    className="w-12 h-12 object-contain"
+                  />
+                  <Button 
+                    variant="default" 
+                    onClick={handleGoogleConnect}
+                  >
+                    Connect
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Upgrade banner for non-pro after 2 essays */}
+        {!isPro && essayCount >= 2 && (
+          <div className="mb-8 max-w-4xl mx-auto">
+            <div className="p-4 rounded-lg border bg-purple-50 flex items-center justify-between">
+              <div>
+                <div className="font-semibold">Upgrade to continue generating unlimited essays</div>
+                <p className="text-sm text-muted-foreground">You've reached your free limit. Unlock unlimited generations and priority features.</p>
+              </div>
+              <Button
+                onClick={async () => {
+                  try {
+                    const resp = await fetch('/api/payments/checkout', { method: 'POST', credentials: 'include' })
+                    const data = await resp.json()
+                    if (data.url) window.location.href = data.url
+                  } catch {}
+                }}
+                className="bg-black text-white hover:bg-gray-800"
+              >
+                Upgrade
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* Assignments List */}
         {isConnected && (
@@ -625,47 +742,6 @@ export default function DashboardPage() {
             )}
           </div>
         )}
-
-        {/* Placeholder cards for when Canvas is not connected */}
-        {!isConnected && (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <div className="border rounded-lg p-6">
-              <h3 className="text-lg font-semibold mb-2">Recent Assignments</h3>
-              <p className="text-muted-foreground text-sm">
-                Connect Canvas to view your assignments automatically.
-              </p>
-            </div>
-
-            <div className="border rounded-lg p-6">
-              <h3 className="text-lg font-semibold mb-2">Progress Tracking</h3>
-              <p className="text-muted-foreground text-sm">
-                Monitor your academic progress and completion rates.
-              </p>
-            </div>
-
-            <div className="border rounded-lg p-6">
-              <h3 className="text-lg font-semibold mb-2">AI Assistant</h3>
-              <p className="text-muted-foreground text-sm">
-                Get help with your homework using our AI-powered assistant.
-              </p>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-8">
-          <h3 className="text-xl font-semibold mb-4">Quick Actions</h3>
-          <div className="flex flex-wrap gap-3">
-            <button className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90">
-              New Assignment
-            </button>
-            <button className="px-4 py-2 border rounded-md hover:bg-muted">
-              Import from Canvas
-            </button>
-            <button className="px-4 py-2 border rounded-md hover:bg-muted">
-              Export Progress
-            </button>
-          </div>
-        </div>
       </main>
     </div>
     </SidebarLayout>

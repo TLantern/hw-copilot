@@ -21,6 +21,17 @@
       "email": "slime4band@gmail.com",
       "passwordHash": "$2b$10$SUlZL6yitRK/5X/4rK0xyupcTR.UmJt1B70uVVDp9JwredavIeAD2",
       "createdAt": "2025-09-23T20:39:21.471Z"
+    },
+    {
+      "id": "61e8935b-f2bb-4a70-a4d4-5aea4c7f67ef",
+      "name": "James Johnson",
+      "email": "alorabeautyagent@gmail.com",
+      "passwordHash": "$2b$10$J/E7i3CJAzcTVpPh961JWOQsHVHsURUV6ApllpWW3WlyqS.sJkSam",
+      "createdAt": "2025-10-09T12:04:29.196Z",
+      "canvasUrl": "https://unt.instructure.com/",
+      "canvasApiToken": " 9082~9F7t6QRUP2BeGrfWcA2D9C9XAHAaYfXPZkUnyPmWx2aYPPGEeGKVXXyfEm4YUD3e",
+      "canvasConnectedAt": "2025-10-09T12:29:13.439Z",
+      "essayCount": 2
     }
   ]
 }

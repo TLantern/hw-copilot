@@ -13,6 +13,8 @@ export type User = {
   canvasUrl?: string;
   canvasApiToken?: string;
   canvasConnectedAt?: string;
+  isPro?: boolean;
+  essayCount?: number;
 };
 
 const dataDir = path.join(process.cwd(), "data");
@@ -41,7 +43,7 @@ export function findUserByEmail(email: string): User | undefined {
 
 export function createUser(user: User) {
   const users = readUsers();
-  users.push(user);
+  users.push({ ...user, isPro: user.isPro ?? false, essayCount: user.essayCount ?? 0 });
   writeUsers(users);
 }
 
@@ -59,6 +61,27 @@ export function updateUserCanvasConnection(userId: string, canvasUrl: string, ca
   
   writeUsers(users);
   return true;
+}
+
+export function incrementEssayCount(userId: string): User | undefined {
+  const users = readUsers();
+  const idx = users.findIndex(u => u.id === userId);
+  if (idx === -1) return undefined;
+  const current = users[idx];
+  const next = { ...current, essayCount: (current.essayCount ?? 0) + 1 };
+  users[idx] = next;
+  writeUsers(users);
+  return next;
+}
+
+export function markUserPro(userId: string): User | undefined {
+  const users = readUsers();
+  const idx = users.findIndex(u => u.id === userId);
+  if (idx === -1) return undefined;
+  const next = { ...users[idx], isPro: true };
+  users[idx] = next;
+  writeUsers(users);
+  return next;
 }
 
 export function findUserById(id: string): User | undefined {

@@ -28,11 +28,14 @@ export async function GET() {
     // Return user info (excluding sensitive data)
     return NextResponse.json({
       id: user.id,
+      name: user.name,
       email: user.email,
       createdAt: user.createdAt,
       canvasConnected: !!(user.canvasUrl && user.canvasApiToken),
       canvasUrl: user.canvasUrl,
-      canvasConnectedAt: user.canvasConnectedAt
+      canvasConnectedAt: user.canvasConnectedAt,
+      isPro: !!user.isPro || user.email?.toLowerCase() === 'teniowojori@gmail.com',
+      essayCount: user.essayCount ?? 0
     });
     
   } catch (e) {

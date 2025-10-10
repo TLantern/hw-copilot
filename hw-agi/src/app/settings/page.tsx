@@ -180,6 +180,28 @@ export default function SettingsPage() {
               )}
             </div>
           </div>
+
+          {/* Logout Section */}
+          <div className="border rounded-lg p-6">
+            <h2 className="text-xl font-semibold mb-4">Account</h2>
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Sign out of your account on this device.
+              </p>
+              
+              <Button 
+                variant="destructive" 
+                onClick={() => {
+                  // Clear cookies and redirect to login
+                  document.cookie = 'token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+                  window.location.href = '/login';
+                }}
+                className="mt-4"
+              >
+                Logout
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
     </SidebarLayout>

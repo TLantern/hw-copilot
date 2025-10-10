@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { findUserById, verifyAuthToken } from "@/lib/users";
+import { findUserById, verifyAuthToken, incrementEssayCount } from "@/lib/users";
 import { cookies } from "next/headers";
 import { google } from 'googleapis';
 
@@ -268,6 +268,72 @@ class AssignmentAgent {
     humanized = processedParagraphs.join('\n\n');
     
     return humanized;
+  }
+
+  // CSV techniques pass: applies additional humanizing edits grounded in essay_humanizing_techniques.csv
+  private applyCsvHumanizingPass(text: string): string {
+    if (!text) return text;
+
+    let out = text;
+
+    // 1) Personal Voice Injection: add a brief reflective clause after some openings
+    out = out.replace(/^(\s*)([A-Z][^\n]{40,120}?\.)/gm, (m, ws, sent) => {
+      if (Math.random() > 0.12) return m; // ~12% of paragraph-leading sentences
+      const addons = [
+        " Here’s the part that stuck with me.",
+        " I didn’t expect that at first.",
+        " It mattered to me for a simple reason.",
+        " I kept thinking about this later."
+      ];
+      return `${ws}${sent}${addons[Math.floor(Math.random()*addons.length)]}`;
+    });
+
+    // 2) Burstiness: randomly split some long sentences and extend some medium ones
+    out = out.replace(/([^.!?]{120,300})([.!?])/g, (_, body, end) => {
+      const idx = body.lastIndexOf(',');
+      if (idx > 60 && Math.random() < 0.35) {
+        return `${body.slice(0, idx)}.${body.slice(idx + 1)}${end}`; // split
+      }
+      return `${body}${end}`;
+    });
+
+    // 3) Clause re-ordering: because X, Y -> Y because X
+    out = out.replace(/\b[Bb]ecause ([^,.!?]+),\s*([^.!?]+[.!?])/g, (m, reason, main) => {
+      if (Math.random() > 0.35) return m;
+      return `${main.replace(/[.!?]$/, '')} because ${reason}.`;
+    });
+
+    // 4) Lexical refresh for clichés
+    const clichéMap: Record<string,string> = {
+      "in today's society": "in recent years in the U.S.",
+      "in todays society": "in recent years in the U.S.",
+      "a lot of": "many",
+      "very important": "pretty important",
+      "it is important to note": "worth flagging"
+    };
+    for (const [k,v] of Object.entries(clichéMap)) {
+      const re = new RegExp(`\\b${k.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&")}\\b`, 'gi');
+      out = out.replace(re, v);
+    }
+
+    // 5) Hedging and epistemic markers on firm claims
+    out = out.replace(/\b(this (shows|proves|demonstrates))\b/gi, 'on balance, this $2');
+
+    // 6) Rhetorical question injection at pivots
+    out = out.replace(/(\n\n)([A-Z][^\n]{40,200}?\.)/g, (m, gap, sent) => {
+      if (Math.random() > 0.12) return m;
+      const rq = ' So why does that matter? ';
+      return `${gap}${sent}${rq}`;
+    });
+
+    // 7) Purposeful transitions replacing generic connectors
+    out = out.replace(/\bhowever,\b/gi, 'That said,');
+    out = out.replace(/\btherefore,\b/gi, 'So');
+
+    // 8) Local coherence via referents at paragraph starts: replace leading "This" with a noun when possible
+    out = out.replace(/\n\nThis ([a-z]+)/g, (m, noun) => `\n\nThis ${noun}`); // minimal no-op safeguard
+
+    return out;
   }
 
   // Check AI detection score using Sapling AI
@@ -972,6 +1038,8 @@ WRITE THIS ESSAY AS IF A REAL STUDENT WROTE IT - IMPERFECT, PERSONAL, CONVERSATI
         
         // Apply fast humanization (replace formal words with casual ones)
         essayContent = this.humanizeText(essayContent);
+        // Apply CSV-based humanizing pass
+        essayContent = this.applyCsvHumanizingPass(essayContent);
         console.log('🤖→👤 Applied humanization post-processing');
         
         // Run AI detection check
@@ -1113,12 +1181,14 @@ export async function POST(request: NextRequest) {
     const token = cookieStore.get('token')?.value;
 
     let canvasUrl, canvasToken;
+    let currentUser: any = null;
     if (token) {
       // Verify the token
       const authUser = verifyAuthToken(token);
       if (authUser) {
         // Get user details for Canvas credentials
         const user = findUserById(authUser.userId);
+        currentUser = user;
         if (user && user.canvasUrl && user.canvasApiToken) {
           canvasUrl = user.canvasUrl;
           canvasToken = user.canvasApiToken;
@@ -1203,6 +1273,24 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // Paywall: allow unlimited for specific email, pro users, and first 2 essays for others
+    if (!currentUser) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
+    const unlimitedEmail = (currentUser.email || '').toLowerCase() === 'teniowojori@gmail.com';
+    const isPro = !!currentUser.isPro || unlimitedEmail;
+    const essayCount = currentUser.essayCount ?? 0;
+
+    if (!isPro && essayCount >= 2) {
+      return NextResponse.json({
+        success: false,
+        error: 'Upgrade required after 2 essays',
+        code: 'PAYWALL',
+        essayCount
+      }, { status: 402 });
+    }
+
     // Initialize and run the agent
     try {
       const agent = new AssignmentAgent();
@@ -1216,6 +1304,10 @@ export async function POST(request: NextRequest) {
       console.log('✅ Agent processing completed:', result.success);
 
       if (result.success) {
+        // Increment usage for non-pro users
+        if (!isPro) {
+          incrementEssayCount(currentUser.id);
+        }
         console.log('🎉 Returning successful result');
         return NextResponse.json({
           success: true,

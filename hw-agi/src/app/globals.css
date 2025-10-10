@@ -120,3 +120,7 @@
     @apply bg-background text-foreground;
   }
 }
+
+@keyframes fadeOut {
+  to { opacity: 0; }
+}
