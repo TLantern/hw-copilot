@@ -335,6 +335,25 @@ class AssignmentAgent {
     return out;
   }
 
+  // Lightweight heuristic to catch low-quality/"word salad" outputs
+  private assessQuality(text: string): { lowQuality: boolean; reason: string } {
+    const normalized = (text || '').replace(/\s+/g, ' ').trim();
+    if (!normalized) return { lowQuality: true, reason: 'empty output' };
+    const words = normalized.split(' ').length;
+    const sentenceEndings = (normalized.match(/[.!?]/g) || []).length;
+    const segments = normalized.split(/[.!?]/).map(s => s.trim()).filter(Boolean);
+    const longestRun = segments.reduce((m, s) => Math.max(m, s.split(' ').length), 0);
+    const slashCount = (normalized.match(/\//g) || []).length;
+
+    if (sentenceEndings < 3) return { lowQuality: true, reason: 'insufficient sentences' };
+    const avgWordsPerSentence = words / Math.max(1, sentenceEndings);
+    if (avgWordsPerSentence > 60) return { lowQuality: true, reason: 'sentences too long on average' };
+    if (longestRun > 150) return { lowQuality: true, reason: 'very long section without punctuation' };
+    if (slashCount > 8) return { lowQuality: true, reason: 'contains excessive slash-separated terms' };
+
+    return { lowQuality: false, reason: '' };
+  }
+
   // Check AI detection score using Sapling AI
   private async checkAIDetection(text: string): Promise<{ score: number; feedback: string[] }> {
     try {
@@ -912,13 +931,15 @@ ABSOLUTELY AVOID (THESE SCREAM AI):
       let aiDetectionScore = 1;
       let attempts = 0;
       const maxAttempts = 3;
+      let prevLowQuality = false;
+      let prevLowQualityReason = '';
       
       // Loop until AI detection is below 15% or max attempts reached
       while (aiDetectionScore >= 0.15 && attempts < maxAttempts) {
         attempts++;
         console.log(`✍️ Essay generation attempt ${attempts}/${maxAttempts}`);
         
-        // Add humanization feedback to prompt if this is a retry
+        // Add humanization and quality feedback to prompt if this is a retry
         let finalPrompt = essayPrompt;
         if (attempts > 1) {
           finalPrompt = `${essayPrompt}
@@ -943,9 +964,18 @@ AGGRESSIVE HUMANIZATION REQUIRED:
 12. VARY PARAGRAPH STARTS: Never start two paragraphs the same way
 13. INCLUDE HEDGING: "seems like", "might be", "could suggest", "perhaps", "possibly"
 14. ADD COLLOQUIALISMS: "makes sense", "turns out", "ends up being", "pretty clear"
-15. WRITE LIKE YOU'RE TALKING TO A FRIEND about academic content - informed but casual
+              15. WRITE LIKE YOU'RE TALKING TO A FRIEND about academic content - informed but casual
+              
+              WRITE THIS ESSAY AS IF A REAL STUDENT WROTE IT - IMPERFECT, PERSONAL, CONVERSATIONAL`;
+        }
+        if (prevLowQuality) {
+          finalPrompt = `${finalPrompt}
 
-WRITE THIS ESSAY AS IF A REAL STUDENT WROTE IT - IMPERFECT, PERSONAL, CONVERSATIONAL`;
+🚫 QUALITY FIX (MANDATORY): Previous output failed quality checks (${prevLowQualityReason}).
+- Do NOT output lists of adjectives, synonyms, slogans, or keyword banks.
+- Write coherent paragraphs with standard sentences and punctuation.
+- Avoid repetitive word chains or slash-separated variants.
+- Ensure at least 5 sentences with natural punctuation per section.`;
         }
         
         // Retry logic for OpenAI API with exponential backoff
@@ -962,7 +992,7 @@ WRITE THIS ESSAY AS IF A REAL STUDENT WROTE IT - IMPERFECT, PERSONAL, CONVERSATI
                 'Content-Type': 'application/json',
               },
               body: JSON.stringify({
-                model: 'gpt-4o',
+                model: 'gpt-4o', // Use GPT-4o for complex essay generation (GPT-5 Nano struggles with multi-step reasoning)
                 messages: [
                   {
                     role: 'system',
@@ -1041,6 +1071,21 @@ WRITE THIS ESSAY AS IF A REAL STUDENT WROTE IT - IMPERFECT, PERSONAL, CONVERSATI
         essayContent = this.applyCsvHumanizingPass(essayContent);
         console.log('🤖→👤 Applied humanization post-processing');
         
+        // Quality check before AI detection to avoid returning word-salad
+        const quality = this.assessQuality(essayContent);
+        if (quality.lowQuality) {
+          console.warn(`⚠️ Quality check failed: ${quality.reason}`);
+          prevLowQuality = true;
+          prevLowQualityReason = quality.reason;
+          if (attempts < maxAttempts) {
+            // Retry with quality constraints on next loop
+            continue;
+          }
+        } else {
+          prevLowQuality = false;
+          prevLowQualityReason = '';
+        }
+
         // Run AI detection check
         const detection = await this.checkAIDetection(essayContent);
         aiDetectionScore = detection.score;

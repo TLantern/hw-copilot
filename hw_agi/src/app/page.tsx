@@ -9,7 +9,7 @@ export default function Home() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
               </svg>
             </div>
-            <span className="text-2xl font-bold text-gray-900">Essay</span>
+            <span className="text-2xl font-bold text-gray-900">Essap AI</span>
           </div>
           <div className="hidden md:flex items-center space-x-8">
             <a href="#features" className="text-gray-700 hover:text-purple-600 transition-colors font-medium">Features</a>
@@ -34,12 +34,12 @@ export default function Home() {
             </div>
             
             <h1 className="text-5xl md:text-6xl font-bold text-gray-900 mb-6 leading-tight">
-              Write Better Essays,<br />
-              <span className="bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent">Together</span>
+              Write Smarter,<br />
+              <span className="bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent">Not Harder</span>
             </h1>
             
             <p className="text-lg text-gray-600 mb-8 leading-relaxed">
-              Essay is your AI-powered writing companion that helps you draft, refine, and perfect your essays. No more staring at blank pages - get personalized guidance every step of the way.
+              Essap AI is your AI-powered writing companion that helps you draft, refine, and perfect your essays. No more staring at blank pages - get personalized guidance every step of the way.
             </p>
             
             <div className="flex flex-col sm:flex-row gap-4 mb-8">
@@ -71,30 +71,11 @@ export default function Home() {
           </div>
           
           <div className="relative">
-            <div className="bg-gradient-to-br from-purple-600 via-purple-700 to-indigo-900 rounded-3xl shadow-2xl p-8 relative overflow-hidden min-h-[500px]">
-              <div className="absolute top-4 right-4 w-16 h-16 bg-pink-500 rounded-full blur-2xl opacity-70"></div>
-              <div className="absolute bottom-8 left-8 w-20 h-20 bg-blue-400 rounded-full blur-2xl opacity-70"></div>
-              <div className="absolute top-1/2 right-1/4 w-24 h-24 bg-cyan-400 rounded-full blur-3xl opacity-60"></div>
-              
-              <div className="relative z-10">
-                <div className="flex items-center justify-between mb-6">
-                  <div className="text-white font-semibold text-xl">Kmeh</div>
-                  <button className="bg-white text-purple-900 px-4 py-1.5 rounded-md text-sm font-semibold">Done</button>
-                </div>
-                
-                <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/20">
-                  <h3 className="text-white text-2xl font-bold mb-4">Essay line to a collocation.</h3>
-                  <p className="text-purple-200 text-sm mb-6 leading-relaxed">
-                    Bellowing citreet, hoaacomeest the you roorly in the reavpimed imiredust size i cahltens and conflird
-                    to cuck ae step comect and antifing suwiting.
-                  </p>
-                  <div className="flex gap-3">
-                    <button className="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">Islem, Life</button>
-                    <button className="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">Tumple-Rabblis</button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <img 
+              src="/1010-ezgif.com-video-to-gif-converter.gif" 
+              alt="Essay AI Demo" 
+              className="rounded-3xl shadow-[0_20px_60px_-15px_rgba(168,85,247,0.6)] hover:shadow-[0_30px_80px_-15px_rgba(168,85,247,0.8)] hover:-translate-y-2 transition-all duration-300"
+            />
           </div>
         </div>
       </section>
