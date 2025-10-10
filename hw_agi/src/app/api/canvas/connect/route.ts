@@ -1,34 +1,20 @@
 import { NextResponse } from "next/server";
-import { updateUserCanvasConnection, findUserById, verifyAuthToken } from "@/lib/users";
-import { cookies } from "next/headers";
+import { currentUser as getCurrentUser } from "@clerk/nextjs/server";
+import { clerkClient } from "@clerk/nextjs/server";
 
 export async function POST(request: Request) {
   try {
-    // Use Next.js cookies() function to get authentication token
-    const cookieStore = await cookies();
-    const token = cookieStore.get('token')?.value;
-    
-    console.log('POST - Token found:', !!token);
-
-    if (!token) {
-      console.log('POST - No token found, returning 401');
-      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
-    }
-
-    // Verify the token
-    const authUser = verifyAuthToken(token);
-    console.log('POST - Auth user:', authUser);
-    
-    if (!authUser) {
-      console.log('POST - Token verification failed, returning 401');
+    // Get Clerk authenticated user
+    const user = await getCurrentUser();
+    if (!user) {
       return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
 
     // Parse request body
-    const { canvasUrl, apiToken } = await request.json();
+    const { canvasUrl } = await request.json();
     
-    if (!canvasUrl || !apiToken) {
-      return NextResponse.json({ error: "Canvas URL and API token are required" }, { status: 400 });
+    if (!canvasUrl) {
+      return NextResponse.json({ error: "Canvas URL is required" }, { status: 400 });
     }
 
     // Validate Canvas URL format
@@ -38,16 +24,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid Canvas URL format" }, { status: 400 });
     }
 
-    // Update user's Canvas connection
-    const success = updateUserCanvasConnection(authUser.userId, canvasUrl, apiToken);
-    
-    if (!success) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
+    // Store Canvas URL in user metadata (OAuth will handle the token)
+    const client = await clerkClient();
+    await client.users.updateUserMetadata(user.id, {
+      publicMetadata: {
+        ...user.publicMetadata,
+        canvasUrl: canvasUrl
+      }
+    });
+
+    // Return OAuth URL for Canvas connection
+    const backendUrl = process.env.BACKEND_API_URL || 'http://localhost:8000';
+    const oauthUrl = `${backendUrl}/api/connect/canvas?user_id=${user.id}&canvas_url=${encodeURIComponent(canvasUrl)}`;
 
     return NextResponse.json({ 
       ok: true, 
-      message: "Canvas account connected successfully" 
+      oauthUrl: oauthUrl,
+      message: "Redirect to Canvas OAuth" 
     });
     
   } catch (e) {
@@ -58,36 +51,16 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   try {
-    // Use Next.js cookies() function to get authentication token
-    const cookieStore = await cookies();
-    const token = cookieStore.get('token')?.value;
-    
-    console.log('GET - Token found:', !!token);
-
-    if (!token) {
-      console.log('GET - No token found, returning 401');
-      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
-    }
-
-    // Verify the token
-    const authUser = verifyAuthToken(token);
-    console.log('GET - Auth user:', authUser);
-    
-    if (!authUser) {
-      console.log('GET - Token verification failed, returning 401');
-      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
-    }
-
-    // Get user's current Canvas connection status
-    const user = findUserById(authUser.userId);
+    // Get Clerk authenticated user
+    const user = await getCurrentUser();
     if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
 
     return NextResponse.json({
-      connected: !!(user.canvasUrl && user.canvasApiToken),
-      canvasUrl: user.canvasUrl || null,
-      connectedAt: user.canvasConnectedAt || null
+      connected: !!(user.publicMetadata?.canvasUrl && user.publicMetadata?.canvasApiToken),
+      canvasUrl: user.publicMetadata?.canvasUrl || null,
+      connectedAt: user.publicMetadata?.canvasConnectedAt || null
     });
     
   } catch (e) {
