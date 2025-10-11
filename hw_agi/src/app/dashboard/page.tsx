@@ -356,6 +356,7 @@ export default function DashboardPage() {
 
     const form = e.currentTarget
     const canvasUrl = (form.querySelector('#canvas-url') as HTMLInputElement)?.value
+    const apiToken = (form.querySelector('#api-token') as HTMLInputElement)?.value
 
     try {
       const response = await fetch('/api/canvas/connect', {
@@ -365,24 +366,39 @@ export default function DashboardPage() {
         },
         credentials: 'include',
         body: JSON.stringify({
-          canvasUrl
+          canvasUrl,
+          apiToken
         })
       })
 
       const data = await response.json()
 
-      if (response.ok && data.oauthUrl) {
-        // Redirect to Canvas OAuth
-        window.location.href = data.oauthUrl
+      if (response.ok) {
+        setConnectionStatus('success')
+        setIsConnected(true)
+        setIsDialogOpen(false)
+        
+        // Trigger animation after a brief delay
+        setTimeout(() => {
+          setIsAnimating(true)
+        }, 100)
+        
+        // Fetch assignments after connection
+        setTimeout(() => {
+          loadCachedAssignments()
+        }, 500)
+        
+        // Reset form
+        form.reset()
       } else {
         setConnectionStatus('error')
         setErrorMessage(data.error || 'Failed to connect Canvas account')
-        setIsSubmitting(false)
       }
     } catch (error) {
       setConnectionStatus('error')
       setErrorMessage('Network error. Please try again.')
       console.error('Canvas connection error:', error)
+    } finally {
       setIsSubmitting(false)
     }
   }
@@ -482,10 +498,25 @@ export default function DashboardPage() {
                         </div>
                         <div className="space-y-2">
                           <div className="flex items-center gap-2">
-                            <Label>Connection Method</Label>
+                            <Label htmlFor="api-token">Access Token</Label>
+                            <a 
+                              href="https://community.canvaslms.com/t5/Student-Guide/How-do-I-manage-API-access-tokens-as-a-student/ta-p/273" 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              className="text-xs text-purple-600 hover:text-purple-700 underline"
+                            >
+                              How to get token?
+                            </a>
                           </div>
-                          <p className="text-sm text-gray-600">
-                            You'll be redirected to Canvas to securely authorize access to your account. No API tokens needed!
+                          <Input 
+                            id="api-token" 
+                            placeholder="Enter your Canvas access token" 
+                            type="password"
+                            required
+                            disabled={isSubmitting}
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Generate in Canvas: Account → Settings → New Access Token
                           </p>
                         </div>
                         <div className="flex justify-end space-x-2 pt-4">

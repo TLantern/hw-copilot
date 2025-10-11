@@ -11,10 +11,10 @@ export async function POST(request: Request) {
     }
 
     // Parse request body
-    const { canvasUrl } = await request.json();
+    const { canvasUrl, apiToken } = await request.json();
     
-    if (!canvasUrl) {
-      return NextResponse.json({ error: "Canvas URL is required" }, { status: 400 });
+    if (!canvasUrl || !apiToken) {
+      return NextResponse.json({ error: "Canvas URL and API token are required" }, { status: 400 });
     }
 
     // Validate Canvas URL format
@@ -24,23 +24,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid Canvas URL format" }, { status: 400 });
     }
 
-    // Store Canvas URL in user metadata (OAuth will handle the token)
+    // Store Canvas credentials securely in Clerk metadata
     const client = await clerkClient();
     await client.users.updateUserMetadata(user.id, {
       publicMetadata: {
         ...user.publicMetadata,
-        canvasUrl: canvasUrl
+        canvasUrl: canvasUrl,
+        canvasApiToken: apiToken,
+        canvasConnectedAt: new Date().toISOString()
       }
     });
 
-    // Return OAuth URL for Canvas connection
-    const backendUrl = process.env.BACKEND_API_URL || 'http://localhost:8000';
-    const oauthUrl = `${backendUrl}/api/connect/canvas?user_id=${user.id}&canvas_url=${encodeURIComponent(canvasUrl)}`;
-
     return NextResponse.json({ 
       ok: true, 
-      oauthUrl: oauthUrl,
-      message: "Redirect to Canvas OAuth" 
+      message: "Canvas account connected successfully" 
     });
     
   } catch (e) {
