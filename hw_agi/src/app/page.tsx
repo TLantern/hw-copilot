@@ -13,7 +13,6 @@ export default function Home() {
           </div>
           <div className="hidden md:flex items-center space-x-8">
             <a href="#features" className="text-gray-700 hover:text-purple-600 transition-colors font-medium">Features</a>
-            <a href="#how-it-works" className="text-gray-700 hover:text-purple-600 transition-colors font-medium">How It Works</a>
             <a href="#pricing" className="text-gray-700 hover:text-purple-600 transition-colors font-medium">Pricing</a>
           </div>
           <div className="absolute right-0 hidden md:flex items-center space-x-6">
@@ -49,8 +48,8 @@ export default function Home() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
               </a>
-              <a href="#how-it-works" className="inline-flex items-center justify-center gap-2 text-gray-700 px-8 py-4 rounded-lg text-lg font-semibold hover:bg-gray-100 transition-colors">
-                See How It Works
+              <a href="#features" className="inline-flex items-center justify-center gap-2 text-gray-700 px-8 py-4 rounded-lg text-lg font-semibold hover:bg-gray-100 transition-colors">
+                See Features
               </a>
             </div>
             
