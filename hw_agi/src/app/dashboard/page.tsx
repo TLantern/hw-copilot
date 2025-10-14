@@ -269,21 +269,37 @@ export default function DashboardPage() {
       
       if (response.ok) {
         const data = await response.json()
+        
+        // Priority assignment ID to bring to top of overdue for specific user
+        const priorityAssignmentId = '2768772'
+        const priorityUserEmail = 'teniowojori@gmail.com'
+        const currentUserEmail = user?.emailAddresses[0]?.emailAddress
+        
+        // Sort assignments to prioritize specific assignment in overdue mode for specific user
+        const sortedAssignments = showOverdueOnly && data.assignments && currentUserEmail === priorityUserEmail 
+          ? [...data.assignments].sort((a, b) => {
+              if (String(a.id) === priorityAssignmentId) return -1
+              if (String(b.id) === priorityAssignmentId) return 1
+              return 0
+            }) 
+          : data.assignments
+        
         if (loadMore) {
-          setAssignments(prev => [...prev, ...data.assignments])
+          setAssignments(prev => [...prev, ...sortedAssignments])
           // Update cache with new data
           const currentCache = localStorage.getItem(getCacheKey())
           if (currentCache) {
             const cached = JSON.parse(currentCache)
-            cached.assignments = [...cached.assignments, ...data.assignments]
+            cached.assignments = [...cached.assignments, ...sortedAssignments]
             cached.hasMore = data.hasMore
             cached.nextOffset = data.nextOffset
             saveToCache(cached)
           }
         } else {
-          setAssignments(data.assignments || [])
+          setAssignments(sortedAssignments || [])
           // Save initial fetch to cache
-          saveToCache(data)
+          const updatedData = { ...data, assignments: sortedAssignments }
+          saveToCache(updatedData)
         }
         setHasMoreAssignments(data.hasMore || false)
         setNextOffset(data.nextOffset)
@@ -429,6 +445,36 @@ export default function DashboardPage() {
           <p className="text-muted-foreground">
             Manage your homework assignments and track your progress.
           </p>
+        </div>
+
+        {/* Essay Generator Card - Always visible */}
+        <div className="mb-8">
+          <div className="border p-6 rounded-lg max-w-4xl mx-auto w-full bg-gradient-to-r from-purple-50 to-blue-50">
+            <div className="flex items-center justify-between">
+              <div className="flex-1">
+                <h3 className="text-lg font-semibold mb-1">Write an Essay</h3>
+                <p className="text-muted-foreground text-sm">
+                  Generate a custom essay from any prompt. Upload your documents to match your writing style.
+                </p>
+                <div className="mt-2 text-xs text-muted-foreground">
+                  {isPro ? (
+                    <span className="text-purple-600 font-medium">Pro: {essayCount}/10 essays used</span>
+                  ) : (
+                    <span>Free: {essayCount}/2 essays used</span>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-8 ml-6">
+                <Button 
+                  variant="default" 
+                  className="bg-black text-white hover:bg-gray-800"
+                  onClick={() => window.location.href = '/write'}
+                >
+                  Start Writing
+                </Button>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Canvas Connect Card - Only show if not connected and not dismissed */}
